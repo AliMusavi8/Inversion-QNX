@@ -1,0 +1,35 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+SHA2-256(inversion)= bcb96fd23de36d5ac3184a16272177599678be2f42ee9d888a148e9080a960a5
+SHA2-256(inversiond)= ca3ae1b3fc9783429d00b3cda1b3f8ca46eb1b36d489f0db2aecd92e9d32607f
+PASS invalid arguments rejected
+PASS /dev/inversion read-only, partial reads and snapshot replacement
+$ ./inversion --no-pi -n 100 --csv no-pi.csv --report latest
+PASS /dev/inversion matches stdout
+$ cat /dev/inversion
+BEGIN no-pi.txt
+Inversion | PTHREAD_PRIO_NONE | 100 trials | deadline 5000 us
+SCHED_FIFO | brake_loop 60 | control_task 40 | nav_worker 20
+Time (us)             p50          p99          max
+Lock wait       10356.408    10399.821    10959.255
+Wake delay          0.722        1.393        1.413
+Response        10357.871    10401.034    10960.437
+Inversions: 100/100 | Deadline misses: 100/100
+Worst wait #60: brake_loop waited 10959.255 us for bus_mutex (nav_worker).
+INVERSION: control_task ran during the wait (10000.011 us elapsed).
+END no-pi.txt
+$ ./inversion --pi -n 100 --csv pi.csv --report latest
+PASS /dev/inversion matches stdout
+$ cat /dev/inversion
+BEGIN pi.txt
+Inversion | PTHREAD_PRIO_INHERIT | 100 trials | deadline 5000 us
+SCHED_FIFO | brake_loop 60 | control_task 40 | nav_worker 20
+Time (us)             p50          p99          max
+Lock wait         352.550      362.839      363.050
+Wake delay          0.882        2.064        2.073
+Response          353.863      364.022      365.003
+Inversions: 0/100 | Deadline misses: 0/100
+Worst wait #54: brake_loop waited 363.050 us for bus_mutex (nav_worker).
+No inversion observed in this trial: control_task ran after brake_loop.
+END pi.txt
+[raw samples in no-pi.csv]
+[raw samples in pi.csv]

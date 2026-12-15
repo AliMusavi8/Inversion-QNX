@@ -1,0 +1,46 @@
+# Reproducible builds, generated reports, and local virtual environments
+/build/
+/.venv/
+__pycache__/
+*.py[cod]
+*.o
+*.so
+*.out
+*.core
+*.tmp
+/node_modules/
+# Working notes and local film production files
+/BRIEF.md
+/PLAN.md
+/private-film/
+*.mp4
+*.webm
+# QNX images, SDK archives and local account configuration
+/.qnx/
+/qnx800/
+/qnx-vms/
+disk-qemu*
+*.img
+*.qcow2
+*.vmdk
+*.bin
+*.run
+*.tar.gz*
+.env
+*.env
+*.env.*
+.credentials
+credentials.json
+secrets.*
+*.pfx
+*.jks
+*.ppk
+*.kdbx
+.env.*
+*.pem
+*.key
+*.p12
+*.lic
+.DS_Store
+.vscode/
+.idea/

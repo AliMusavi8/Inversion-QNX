@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inversion · QNX scheduling workbench</title>
+<style>__STYLE__</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <div class="brand"><svg viewBox="0 0 40 32" width="38" aria-hidden="true"><path d="M1 8h13l10 16h15" stroke="#f4936b" stroke-width="5" fill="none"/><path d="M1 24h12L24 8h15" stroke="#63ddc2" stroke-width="5" fill="none"/></svg>Inversion</div>
+    <span class="platform">QNX 8.0 &nbsp; / &nbsp; QEMU + KVM &nbsp; / &nbsp; 1 vCPU</span>
+    <a href="https://github.com/AliMusavi8/inversion-qnx/blob/main/codelab/README.md">Codelab ↗</a>
+    <a href="https://github.com/AliMusavi8/inversion-qnx">Source ↗</a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="bar headline"><h1>Priority inversion lab</h1><span id="source"></span></div>
+  <p id="intro">Follow the brake thread through four recorded scenarios. Each pair compares the same workload with and without priority inheritance.</p>
+  <nav id="steps" aria-label="Recorded scenarios">
+    <button data-id="normal"><em>01</em> Normal operation</button>
+    <button data-id="hidden"><em>02</em> Hidden inversion</button>
+    <button data-id="critical"><em>03</em> Missed deadline</button>
+    <button data-id="fixed"><em>04</em> Priority inheritance</button>
+    <button data-id="custom" hidden>Latest run</button>
+  </nav>
+  <form id="launch" hidden>
+    <label>Control work (µs)<input type="number" name="control_us" value="10000" min="0" max="20000" required></label>
+    <label>Deadline (µs)<input type="number" name="deadline_us" value="5000" min="100" max="30000" required></label>
+    <label>Trials per mode<input type="number" name="count" value="100" min="1" max="250" required></label>
+    <button id="run">Run experiment</button>
+    <output id="progress" aria-live="polite"></output>
+  </form>
+  <section class="overview">
+    <div id="story"><h2 id="title"></h2><p id="description"></p></div>
+    <button id="advance"></button>
+  </section>
+  <div id="settings" class="meta"></div>
+  <div id="cards"></div>
+  <section class="scope">
+    <div class="bar">
+      <h2>Inside one request</h2>
+      <div class="controls"><button id="prev" aria-label="Previous trial">←</button><output id="position" for="trial"></output><button id="next" aria-label="Next trial">→</button><button id="worst">Worst baseline</button></div>
+    </div>
+    <div id="chart" role="img"></div>
+    <div class="legend"><span><i class="wait"></i>Brake waiting</span><span><i class="control"></i>Control work</span><span><i class="owner"></i>Navigation holds lock</span><span>From brake release · ms</span></div>
+    <div class="scrubber"><button id="play">Play trials</button><input type="range" id="trial" aria-label="Trial number" min="1" value="1"></div>
+  </section>
+  <section class="diagnosis">
+    <h2 id="verdict"></h2><p id="reason"></p><p id="advice"></p>
+    <details><summary>How the mutex is configured</summary><pre><code>pthread_mutexattr_setprotocol(&amp;attr,
+    pi ? PTHREAD_PRIO_INHERIT : PTHREAD_PRIO_NONE);
+pthread_mutex_init(&amp;bus_mutex, &amp;attr);</code></pre>
+    <a href="https://github.com/AliMusavi8/inversion-qnx/blob/main/src/workload.c">See the implementation ↗</a></details>
+  </section>
+  <div class="bar"><h2>Across all trials</h2><div class="actions"><button id="csv">Export CSV</button><button id="log">Guest log ↓</button></div></div>
+  <div class="scroll"><table><thead><tr><th>Time in µs</th><th>Mode</th><th>Median</th><th>p99</th><th>Maximum</th></tr></thead><tbody id="table"></tbody></table></div>
+  <footer>Instrumented vehicle simulation • Timestamps include preemption. The deadline applies to the full brake response. Trial numbers align separate runs. QEMU measurements cannot establish worst-case timing bounds. <a href="https://github.com/AliMusavi8/inversion-qnx/blob/main/docs/QNX_EVIDENCE.md">Verify the evidence ↗</a></footer>
+</main>
+<script>const bundle = __BUNDLE__;</script>
+<script>__SCRIPT__</script>
+</body></html>

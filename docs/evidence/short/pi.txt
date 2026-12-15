@@ -1,0 +1,9 @@
+Inversion | PTHREAD_PRIO_INHERIT | 100 trials | deadline 5000 us
+SCHED_FIFO | brake_loop 60 | control_task 40 | nav_worker 20
+Time (us)             p50          p99          max
+Lock wait         351.548      353.241      353.361
+Wake delay          0.722        1.253        1.754
+Response          352.710      354.885      355.015
+Inversions: 0/100 | Deadline misses: 0/100
+Worst wait #45: brake_loop waited 353.361 us for bus_mutex (nav_worker).
+No inversion observed in this trial: control_task ran after brake_loop.
