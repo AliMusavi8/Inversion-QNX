@@ -33,4 +33,4 @@ cat /dev/inversion
 ./inversion --no-pi --control-us 2000
 ```
 
-The device shows the last run published with `--report latest`. Other commands print to the console. Press Ctrl+A then X to exit the guest. To explore further, use [the recorded workbench](https://alimusavi8.github.io/inversion-qnx/) or run `make live` from the host for a fresh pair of measurements.
+The device shows the last run published with `--report latest`. Other commands print to the console. Press Ctrl+A then X to exit the guest. To explore further, use [the recorded workbench](https://alimusavi8.github.io/Inversion-QNX/) or run `make live` from the host for a fresh pair of measurements.

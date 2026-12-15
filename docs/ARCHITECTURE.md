@@ -41,4 +41,4 @@ The nearest-rank p50 and p99 come from sorting each metric independently. The wo
 
 ## Browser and command line
 
-`make replay` builds `build/replay/index.html` for offline inspection of the captured normal, hidden, critical and PI scenarios. The [public replay](https://alimusavi8.github.io/inversion-qnx/) uses captured data too. For new measurements, `make live` serves [the local dashboard](http://127.0.0.1:8765/). It runs one experiment at a time through the same QNX automation as `make demo` and returns the verified results after collection.
+`make replay` builds `build/replay/index.html` for offline inspection of the captured normal, hidden, critical and PI scenarios. The [public replay](https://alimusavi8.github.io/Inversion-QNX/) uses captured data too. For new measurements, `make live` serves [the local dashboard](http://127.0.0.1:8765/). It runs one experiment at a time through the same QNX automation as `make demo` and returns the verified results after collection.

@@ -14,7 +14,7 @@ The [serial log](evidence/run.log) begins with the guest's `uname -a` and SHA-25
 
 ## Scenario sources
 
-The [public replay](https://alimusavi8.github.io/inversion-qnx/) and offline replay (`make replay`, then open `build/replay/index.html`) use these captures at a 5,000 µs deadline.
+The [public replay](https://alimusavi8.github.io/Inversion-QNX/) and offline replay (`make replay`, then open `build/replay/index.html`) use these captures at a 5,000 µs deadline.
 
 | Preset | Control budget | QNX samples |
 |---|---:|---|

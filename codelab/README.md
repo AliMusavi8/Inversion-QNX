@@ -2,7 +2,7 @@
 
 Why can the highest-priority thread wake promptly and still miss its deadline? You'll inspect one brake request, change the mutex protocol, then compare 100 requests per mode.
 
-Explore the normal, hidden, critical and PI captures in the [public replay](https://alimusavi8.github.io/inversion-qnx/) or run `make replay` and open `build/replay/index.html` offline. Run `make test` for host-side checks.
+Explore the normal, hidden, critical and PI captures in the [public replay](https://alimusavi8.github.io/Inversion-QNX/) or run `make replay` and open `build/replay/index.html` offline. Run `make test` for host-side checks.
 
 For fresh measurements, start with a Linux host with KVM, QEMU, an active QNX 8.0 SDP environment and an extracted x86-64 Quick Start image. Set `QNX_VM` to the absolute path of its `qemu` directory containing `output/ifs.bin` and `output/disk-qemu`. Run host commands from the repository root.
 

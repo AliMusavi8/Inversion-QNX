@@ -2,17 +2,17 @@
 
 **QNX Global Hackathon 2026 · Developer Tooling & Host Tools · QNX 8.0 x86-64 · MIT**
 
-[**Open the interactive replay**](https://alimusavi8.github.io/inversion-qnx/) · [Five-minute guide](docs/JUDGE_GUIDE.md) · [QNX evidence](docs/QNX_EVIDENCE.md) · [Codelab](codelab/README.md)
+[**Open the interactive replay**](https://alimusavi8.github.io/Inversion-QNX/) · [Five-minute guide](docs/JUDGE_GUIDE.md) · [QNX evidence](docs/QNX_EVIDENCE.md) · [Codelab](codelab/README.md)
 
 **Can a brake loop meet every deadline and still suffer priority inversion?** In this [QNX 8.0 capture](docs/evidence/short/run.log), all 100 brake requests met their 5 ms deadline. Every one was delayed by a medium-priority task that never touched the lock.
 
 Inversion helps embedded developers reproduce that scheduling failure, identify the thread holding the mutex, and measure the effect of priority inheritance. Increase the control workload from 2 to 10 ms and the same problem causes 100 missed deadlines. With inheritance enabled, p99 lock wait fell from **10.400 ms to 0.363 ms** in the [10 ms experiment](docs/evidence/run.log).
 
-[![QNX scheduling workbench showing the brake deadline and lock ownership](docs/images/report.png)](https://alimusavi8.github.io/inversion-qnx/)
+[![QNX scheduling workbench showing the brake deadline and lock ownership](docs/images/report.png)](https://alimusavi8.github.io/Inversion-QNX/)
 
 ## Explore the recorded experiments
 
-The [browser replay](https://alimusavi8.github.io/inversion-qnx/) runs without installation. Select **Hidden inversion**, then **Missed deadline** and **See the fix**. Scrub the timeline or choose **Worst baseline**. Export both modes as CSV or download the original serial log.
+The [browser replay](https://alimusavi8.github.io/Inversion-QNX/) runs without installation. Select **Hidden inversion**, then **Missed deadline** and **See the fix**. Scrub the timeline or choose **Worst baseline**. Export both modes as CSV or download the original serial log.
 
 | View | Control work | What to look for |
 |---|---:|---|

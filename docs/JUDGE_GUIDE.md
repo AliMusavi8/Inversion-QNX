@@ -2,7 +2,7 @@
 
 ## First minute · Find the delay
 
-Open the [recorded workbench](https://alimusavi8.github.io/inversion-qnx/) and select **Missed deadline**. Click **Worst baseline**. In the upper timeline, the control task runs while navigation still holds the mutex that brake needs. Compare brake's wake delay with its lock wait in the table. Which one accounts for the missed deadline?
+Open the [recorded workbench](https://alimusavi8.github.io/Inversion-QNX/) and select **Missed deadline**. Click **Worst baseline**. In the upper timeline, the control task runs while navigation still holds the mutex that brake needs. Compare brake's wake delay with its lock wait in the table. Which one accounts for the missed deadline?
 
 ## Second minute · Change one variable
 
