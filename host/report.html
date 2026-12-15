@@ -11,8 +11,8 @@
   <div class="wrap bar">
     <div class="brand"><svg viewBox="0 0 40 32" width="38" aria-hidden="true"><path d="M1 8h13l10 16h15" stroke="#f4936b" stroke-width="5" fill="none"/><path d="M1 24h12L24 8h15" stroke="#63ddc2" stroke-width="5" fill="none"/></svg>Inversion</div>
     <span class="platform">QNX 8.0 &nbsp; / &nbsp; QEMU + KVM &nbsp; / &nbsp; 1 vCPU</span>
-    <a href="https://github.com/AliMusavi8/inversion-qnx/blob/main/codelab/README.md">Codelab ↗</a>
-    <a href="https://github.com/AliMusavi8/inversion-qnx">Source ↗</a>
+    <a href="https://github.com/AliMusavi8/Inversion-QNX/blob/main/codelab/README.md">Codelab ↗</a>
+    <a href="https://github.com/AliMusavi8/Inversion-QNX">Source ↗</a>
   </div>
 </header>
 <main class="wrap">
@@ -52,11 +52,11 @@
     <details><summary>How the mutex is configured</summary><pre><code>pthread_mutexattr_setprotocol(&amp;attr,
     pi ? PTHREAD_PRIO_INHERIT : PTHREAD_PRIO_NONE);
 pthread_mutex_init(&amp;bus_mutex, &amp;attr);</code></pre>
-    <a href="https://github.com/AliMusavi8/inversion-qnx/blob/main/src/workload.c">See the implementation ↗</a></details>
+    <a href="https://github.com/AliMusavi8/Inversion-QNX/blob/main/src/workload.c">See the implementation ↗</a></details>
   </section>
   <div class="bar"><h2>Across all trials</h2><div class="actions"><button id="csv">Export CSV</button><button id="log">Guest log ↓</button></div></div>
   <div class="scroll"><table><thead><tr><th>Time in µs</th><th>Mode</th><th>Median</th><th>p99</th><th>Maximum</th></tr></thead><tbody id="table"></tbody></table></div>
-  <footer>Instrumented vehicle simulation • Timestamps include preemption. The deadline applies to the full brake response. Trial numbers align separate runs. QEMU measurements cannot establish worst-case timing bounds. <a href="https://github.com/AliMusavi8/inversion-qnx/blob/main/docs/QNX_EVIDENCE.md">Verify the evidence ↗</a></footer>
+  <footer>Instrumented vehicle simulation • Timestamps include preemption. The deadline applies to the full brake response. Trial numbers align separate runs. QEMU measurements cannot establish worst-case timing bounds. <a href="https://github.com/AliMusavi8/Inversion-QNX/blob/main/docs/QNX_EVIDENCE.md">Verify the evidence ↗</a></footer>
 </main>
 <script>const bundle = __BUNDLE__;</script>
 <script>__SCRIPT__</script>
