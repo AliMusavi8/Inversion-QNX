@@ -2,7 +2,7 @@
 
 **QNX Global Hackathon 2026 · Developer Tooling & Host Tools · QNX 8.0 x86-64 · MIT**
 
-[**Open the interactive replay**](https://alimusavi8.github.io/Inversion-QNX/) · [Five-minute guide](docs/JUDGE_GUIDE.md) · [QNX evidence](docs/QNX_EVIDENCE.md) · [Codelab](codelab/README.md)
+[**Open the interactive replay**](https://alimusavi8.github.io/Inversion-QNX/) · [Workload sweep](https://alimusavi8.github.io/Inversion-QNX/#sweep) · [Five-minute guide](docs/JUDGE_GUIDE.md) · [QNX evidence](docs/QNX_EVIDENCE.md) · [Codelab](codelab/README.md)
 
 **Can a brake loop meet every deadline and still suffer priority inversion?** In this [QNX 8.0 capture](docs/evidence/short/run.log), all 100 brake requests met their 5 ms deadline. Every one was delayed by a medium-priority task that never touched the lock.
 
@@ -12,7 +12,7 @@ Inversion helps embedded developers reproduce that scheduling failure, identify 
 
 ## Explore the recorded experiments
 
-The [browser replay](https://alimusavi8.github.io/Inversion-QNX/) runs without installation. Select **Hidden inversion**, then **Missed deadline** and **See the fix**. Scrub the timeline or choose **Worst baseline**. Export both modes as CSV or download the original serial log.
+The [browser replay](https://alimusavi8.github.io/Inversion-QNX/) runs without installation. Select **Hidden inversion**, then **Missed deadline** and **See the fix**. Scrub the timeline or choose **Worst baseline**. Switch the diagnosis below the timeline between mutex modes to see the evidence and suggested action for each trial. Export both modes as CSV or download the original serial log.
 
 | View | Control work | What to look for |
 |---|---:|---|
@@ -20,8 +20,15 @@ The [browser replay](https://alimusavi8.github.io/Inversion-QNX/) runs without i
 | [Hidden inversion](docs/evidence/short/run.log) | 2 ms | Control delays brake while every request still meets the deadline |
 | [Missed deadline](docs/evidence/no-pi.txt) | 10 ms | Control runs while brake waits on navigation |
 | [Priority inheritance](docs/evidence/pi.txt) | 10 ms | Navigation releases the lock before control runs |
+| [Insufficient budget](docs/evidence/budget/run.log) | 0 ms | Both modes miss all 100 deadlines. The owner needs 350 µs and the deadline is 100 µs. |
 
-For offline replay, run `make replay` with GNU Make and Python 3.9+ on Linux and open `build/replay/index.html`. The host checks each raw timestamp sequence and recomputes the matching guest report. These four views come from three recorded workloads with two mutex protocols each. Trial numbers align separate runs.
+For offline replay, run `make replay` with GNU Make and Python 3.9+ on Linux and open `build/replay/index.html`. The host checks each raw timestamp sequence and recomputes the matching guest report. These five views use four experiments with two mutex protocols each. Trial numbers align separate runs.
+
+## Where do the misses begin?
+
+In the [interactive sweep](https://alimusavi8.github.io/Inversion-QNX/#sweep), select a marker to inspect the p99 brake response and miss count at that workload. Without inheritance, the baseline met all 25 deadlines at [4.5 ms](docs/evidence/sweep/4500/run.log) and missed all 25 at [4.75 ms](docs/evidence/sweep/4750/run.log). With inheritance, brake met its 5 ms deadline in all 275 trials. These are observations at 11 sampled loads. At 25 trials, nearest-rank p99 is the sample maximum.
+
+[![Workload sweep of brake response across eleven control workloads](docs/images/sweep.png)](https://alimusavi8.github.io/Inversion-QNX/#sweep)
 
 ## What changed on QNX 8.0?
 
@@ -66,6 +73,18 @@ make demo CONTROL_US=2000 DEADLINE_US=1500 COUNT=100
 ```
 
 Each run boots a headless disposable VM, transfers the executables, checks SHA-256 digests, reads the QNX device and shuts down the VM. Open `build/results/index.html` for your measurements. Save this directory before another run if you need the history. Avoid launching another command-line run during capture.
+
+### Sweep and regression checks
+
+In the local workbench, select **Workload sweep** and **Run sweep**. Choose 2–21 increasing control levels in µs and 1–100 trials per mode at each level. Both modes and all levels run in one QNX boot. The command-line equivalent also builds an offline chart in `build/sweep/index.html`.
+
+```sh
+make sweep
+make sweep LEVELS=0,2000,4500,4750,5000,10000 SWEEP_COUNT=50
+make regression
+```
+
+`make regression` runs a new QNX capture. The defaults require at least 100 trials per mode and at least one baseline inversion. With inheritance, p99 lock wait must stay within 1 ms, with zero inversions and zero deadline misses. [Configure the limits or export JSON](docs/REGRESSION.md). [GitHub Actions](.github/workflows/regression.yml) runs the host tests and `make regression-replay` against archived evidence. Fresh timing checks require a QNX-equipped host.
 
 For an interactive demonstration, follow the [codelab](codelab/README.md) to boot and transfer the binary, then run these commands **inside QNX**.
 

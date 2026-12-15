@@ -33,6 +33,30 @@ static void metric(FILE *f, const char *name, struct distribution d)
             d.p50 / 1000., d.p99 / 1000., d.max / 1000.);
 }
 
+static void diagnosis_report(FILE *f, const struct sample *data, const struct summary *stats)
+{
+    const unsigned *counts = stats->diagnoses;
+    const struct sample *s = &data[stats->worst_response_index];
+    int inversion = classify(s);
+    fprintf(f, "Diagnoses: healthy=%u hidden=%u critical=%u budget=%u unexplained=%u\n",
+            counts[HEALTHY], counts[HIDDEN], counts[CRITICAL], counts[BUDGET], counts[UNEXPLAINED]);
+    fprintf(f, "Worst response #%u: %.3f us | %s | %s.\n",
+            stats->worst_response_index + 1, stats->response.max / 1000.,
+            stats->response.max > stats->deadline_us * UINT64_C(1000) ? "missed" : "met",
+            inversion ? "inversion observed" : "no inversion observed");
+    if (counts[BUDGET])
+        fprintf(f, "Insufficient budget: shorten the %u us owner work or allow more time.%s\n",
+                OWNER_US, stats->inversions ? " Also enable priority inheritance." : "");
+    else if (counts[CRITICAL])
+        fprintf(f, "Deadline-breaking inversion: enable priority inheritance and retest.\n");
+    else if (counts[UNEXPLAINED])
+        fprintf(f, "Inconclusive miss: inspect wake delay and lock hold time in a trace.\n");
+    else if (counts[HIDDEN])
+        fprintf(f, "Hidden inversion: enable priority inheritance before load increases.\n");
+    else
+        fprintf(f, "Healthy: repeat at peak control load to check margin.\n");
+}
+
 static void report(FILE *f, const struct sample *data, unsigned n, int pi,
                    const struct summary *stats)
 {
@@ -54,6 +78,7 @@ static void report(FILE *f, const struct sample *data, unsigned n, int pi,
                 (s->control_end_ns - s->control_start_ns) / 1000.);
     else
         fprintf(f, "No inversion observed in this trial: control_task ran after brake_loop.\n");
+    diagnosis_report(f, data, stats);
 }
 
 static void csv(FILE *f, const struct sample *data, unsigned n)

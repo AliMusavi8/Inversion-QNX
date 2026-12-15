@@ -1,0 +1,41 @@
+QNX qnxqemu 8.0.0 2026/06/05-16:26:03EDT x86pc x86_64
+SHA2-256(inversion)= dc597c31eea1d7800bb29193a012de1765038bba5ff04ba4e591d29608d2c6fc
+SHA2-256(inversiond)= ca3ae1b3fc9783429d00b3cda1b3f8ca46eb1b36d489f0db2aecd92e9d32607f
+PASS invalid arguments rejected
+PASS /dev/inversion read-only, partial reads and snapshot replacement
+$ ./inversion --no-pi -n 25 --control-us 1000 --deadline-us 5000 --csv no-pi.csv --report latest
+PASS /dev/inversion matches stdout
+$ cat /dev/inversion
+BEGIN no-pi.txt
+Inversion | PTHREAD_PRIO_NONE | 25 trials | deadline 5000 us
+SCHED_FIFO | brake_loop 60 | control_task 40 | nav_worker 20
+Time (us)             p50          p99          max
+Lock wait        1354.821     1393.715     1393.715
+Wake delay          0.701        1.463        1.463
+Response         1356.064     1395.457     1395.457
+Inversions: 25/25 | Deadline misses: 0/25
+Worst wait #25: brake_loop waited 1393.715 us for bus_mutex (nav_worker).
+INVERSION: control_task ran during the wait (1000.025 us elapsed).
+Diagnoses: healthy=0 hidden=25 critical=0 budget=0 unexplained=0
+Worst response #2: 1395.457 us | met | inversion observed.
+Hidden inversion: enable priority inheritance before load increases.
+END no-pi.txt
+$ ./inversion --pi -n 25 --control-us 1000 --deadline-us 5000 --csv pi.csv --report latest
+PASS /dev/inversion matches stdout
+$ cat /dev/inversion
+BEGIN pi.txt
+Inversion | PTHREAD_PRIO_INHERIT | 25 trials | deadline 5000 us
+SCHED_FIFO | brake_loop 60 | control_task 40 | nav_worker 20
+Time (us)             p50          p99          max
+Lock wait         352.783      357.952      357.952
+Wake delay          0.782        1.773        1.773
+Response          354.296      360.536      360.536
+Inversions: 0/25 | Deadline misses: 0/25
+Worst wait #13: brake_loop waited 357.952 us for bus_mutex (nav_worker).
+No inversion observed in this trial: control_task ran after brake_loop.
+Diagnoses: healthy=25 hidden=0 critical=0 budget=0 unexplained=0
+Worst response #13: 360.536 us | met | no inversion observed.
+Healthy: repeat at peak control load to check margin.
+END pi.txt
+[raw samples in no-pi.csv]
+[raw samples in pi.csv]

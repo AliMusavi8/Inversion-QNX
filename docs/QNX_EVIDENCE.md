@@ -14,7 +14,7 @@ The [serial log](evidence/run.log) begins with the guest's `uname -a` and SHA-25
 
 ## Scenario sources
 
-The [public replay](https://alimusavi8.github.io/Inversion-QNX/) and offline replay (`make replay`, then open `build/replay/index.html`) use these captures at a 5,000 µs deadline.
+The [public replay](https://alimusavi8.github.io/Inversion-QNX/) and offline replay (`make replay`, then open `build/replay/index.html`) use a 5,000 µs deadline except for the insufficient-budget case.
 
 | Preset | Control budget | QNX samples |
 |---|---:|---|
@@ -22,6 +22,11 @@ The [public replay](https://alimusavi8.github.io/Inversion-QNX/) and offline rep
 | Hidden | 2,000 µs | [No PI](evidence/short/no-pi.csv) |
 | Critical | 10,000 µs | [No PI](evidence/no-pi.csv) |
 | PI | 10,000 µs | [Inheritance enabled](evidence/pi.csv) |
+| Insufficient budget (100 µs deadline) | 0 µs | [Both reports](evidence/budget/run.log) |
+
+The [sweep](evidence/sweep) adds 25 trials per mode at each of 11 control levels in one boot. Each directory name gives the control budget in µs. Each log repeats the shared boot and binary checks, followed by the two measured commands and reports for that level. Check [4,500 µs](evidence/sweep/4500/no-pi.txt) and [4,750 µs](evidence/sweep/4750/no-pi.txt) for the first observed baseline misses.
+
+The three original captures predate the diagnostic lines. The host derives their per-trial diagnoses from raw timestamps. For the budget and sweep recordings, the host also checks the guest's diagnosis counts, worst response and recommendation.
 
 The 10 ms and 2 ms captures predate runtime configuration. Compare executable hashes within the same capture. For the [zero-budget run](evidence/normal/run.log), check that control starts at or after brake completion even without PI. Its positive interval records the idle worker's dispatch.
 

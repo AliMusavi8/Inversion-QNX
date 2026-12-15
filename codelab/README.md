@@ -91,6 +91,15 @@ Does the 2 ms baseline still show inversions when responses meet the default 5 m
 
 The runner accepts integer microseconds for `--control-us` (0–20,000, default 10,000) and `--deadline-us` (100–30,000, default 5,000). A response equal to the deadline meets it.
 
+Now try a 100 µs deadline with zero control work. Read the diagnosis in each report.
+
+```sh
+/tmp/inversion --no-pi -n 100 --control-us 0 --deadline-us 100
+/tmp/inversion --pi -n 100 --control-us 0 --deadline-us 100
+```
+
+The lock owner has 350 µs of work left after releasing brake. Can changing the mutex protocol alone recover that time? Compare your results with the [recorded reports](../docs/evidence/budget/run.log).
+
 On **QNX**, clean up with
 
 ```sh

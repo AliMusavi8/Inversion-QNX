@@ -17,9 +17,11 @@ struct sample {
 };
 
 struct distribution { uint64_t p50, p99, max; };
+enum diagnosis { HEALTHY, HIDDEN, CRITICAL, BUDGET, UNEXPLAINED, DIAGNOSIS_COUNT };
 struct summary {
     struct distribution wait, wake, response;
-    unsigned deadline_us, misses, inversions, worst_index;
+    unsigned deadline_us, misses, inversions, worst_index, worst_response_index;
+    unsigned diagnoses[DIAGNOSIS_COUNT];
 };
 
 int run_workload(struct sample *out, unsigned count, int pi, unsigned control_us);

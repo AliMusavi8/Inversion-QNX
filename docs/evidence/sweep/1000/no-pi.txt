@@ -1,0 +1,12 @@
+Inversion | PTHREAD_PRIO_NONE | 25 trials | deadline 5000 us
+SCHED_FIFO | brake_loop 60 | control_task 40 | nav_worker 20
+Time (us)             p50          p99          max
+Lock wait        1354.821     1393.715     1393.715
+Wake delay          0.701        1.463        1.463
+Response         1356.064     1395.457     1395.457
+Inversions: 25/25 | Deadline misses: 0/25
+Worst wait #25: brake_loop waited 1393.715 us for bus_mutex (nav_worker).
+INVERSION: control_task ran during the wait (1000.025 us elapsed).
+Diagnoses: healthy=0 hidden=25 critical=0 budget=0 unexplained=0
+Worst response #2: 1395.457 us | met | inversion observed.
+Hidden inversion: enable priority inheritance before load increases.

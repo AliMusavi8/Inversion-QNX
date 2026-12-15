@@ -1,6 +1,7 @@
 """Cross-check both QNX reports against raw monotonic timestamps."""
 
 import argparse
+from collections import Counter
 import json
 import re
 from pathlib import Path
@@ -9,6 +10,7 @@ FIELDS = ("trial,owner_ns,release_ns,wake_ns,request_ns,control_start_ns,"
           "control_end_ns,unlock_ns,acquired_ns,done_ns").split(",")
 PROTOCOL = {"no-pi": "PTHREAD_PRIO_NONE", "pi": "PTHREAD_PRIO_INHERIT"}
 DEADLINE_US = 5000
+OWNER_US = 350
 
 
 def read_trials(path):
@@ -51,10 +53,22 @@ def inverted(row):
     return row["control_end_ns"] <= row["unlock_ns"]
 
 
+def diagnose(row, deadline_us):
+    """Classify one validated trial using the measured release-to-done time."""
+    if not 100 <= deadline_us <= 30000:
+        raise ValueError("deadline must be in 100..30000 us")
+    if row["done_ns"] - row["release_ns"] <= deadline_us * 1000:
+        return "hidden" if inverted(row) else "healthy"
+    if deadline_us <= OWNER_US:
+        return "budget"
+    return "critical" if inverted(row) else "unexplained"
+
+
 def summarize(trials, deadline_us=DEADLINE_US):
     responses = [r["done_ns"] - r["release_ns"] for r in trials]
     return {
         "count": len(trials),
+        "diagnoses": [diagnose(row, deadline_us) for row in trials],
         "misses": sum(t > deadline_us * 1000 for t in responses),
         "inversions": sum(map(inverted, trials)),
         "wait": distribution(r["acquired_ns"] - r["request_ns"] for r in trials),
@@ -64,7 +78,7 @@ def summarize(trials, deadline_us=DEADLINE_US):
     }
 
 
-def expected_lines(mode, stats, deadline_us=DEADLINE_US):
+def legacy_lines(mode, stats, deadline_us=DEADLINE_US):
     # Match src/main.c's formatting only at the report boundary. JSON stays in ns.
     n = stats["count"]
     yield f"Inversion | {PROTOCOL[mode]} | {n} trials | deadline {deadline_us} us"
@@ -83,13 +97,44 @@ def expected_lines(mode, stats, deadline_us=DEADLINE_US):
         yield "No inversion observed in this trial: control_task ran after brake_loop."
 
 
+def diagnostic_lines(stats, deadline_us):
+    trials = stats["trials"]
+    counts = Counter(stats["diagnoses"])
+    keys = ("healthy", "hidden", "critical", "budget", "unexplained")
+    yield "Diagnoses: " + " ".join(f"{key}={counts[key]}" for key in keys)
+    worst = max(trials, key=lambda r: r["done_ns"] - r["release_ns"])
+    outcome = "missed" if stats["misses"] else "met"
+    evidence = "inversion observed" if inverted(worst) else "no inversion observed"
+    yield (f"Worst response #{worst['trial']}: {stats['response']['max'] / 1000:.3f} us"
+           f" | {outcome} | {evidence}.")
+    if counts["budget"]:
+        extra = " Also enable priority inheritance." if stats["inversions"] else ""
+        yield f"Insufficient budget: shorten the {OWNER_US} us owner work or allow more time.{extra}"
+    elif counts["critical"]:
+        yield "Deadline-breaking inversion: enable priority inheritance and retest."
+    elif counts["unexplained"]:
+        yield "Inconclusive miss: inspect wake delay and lock hold time in a trace."
+    elif counts["hidden"]:
+        yield "Hidden inversion: enable priority inheritance before load increases."
+    else:
+        yield "Healthy: repeat at peak control load to check margin."
+
+
+def expected_lines(mode, stats, deadline_us=DEADLINE_US):
+    yield from legacy_lines(mode, stats, deadline_us)
+    yield from diagnostic_lines(stats, deadline_us)
+
+
 def verify(directory, deadline_us=DEADLINE_US):
     results = {}
     for mode in PROTOCOL:
         stats = summarize(read_trials(directory / f"{mode}.csv"), deadline_us)
         path = directory / f"{mode}.txt"
         lines = path.read_text(encoding="ascii").splitlines()
-        expected = list(expected_lines(mode, stats, deadline_us))
+        expected = list(legacy_lines(mode, stats, deadline_us))
+        # Archives predate diagnostics. Any extension must match in full.
+        if len(lines) > len(expected):
+            expected.extend(diagnostic_lines(stats, deadline_us))
         if len(lines) != len(expected):
             raise ValueError(f"{path}: expected {len(expected)} report lines, got {len(lines)}")
         for i, (actual, wanted) in enumerate(zip(lines, expected), 1):

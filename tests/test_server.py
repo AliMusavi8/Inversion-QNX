@@ -86,6 +86,31 @@ class DashboardTests(unittest.TestCase):
             self.assertIn(reason, error["message"] + error["log"])
             self.assertNotIn("results", error)
 
+    def test_sweep(self):
+        params = dict(count=5, levels=[0, 2000], deadline_us=5000)
+        for bad in (dict(count=101), dict(levels=[1]), dict(levels=[1, True]),
+                    dict(levels=[1, 0]), dict(levels=[0, 0]), dict(levels=[0, 20001]),
+                    dict(levels=list(range(22))), dict(control_us=1)):
+            body = json.dumps(dict(params, **bad))
+            self.assertEqual(self.request("/api/sweep", body)[0], 400)
+        script = self.root / "scripts/sweep.py"
+        out = self.root / "build/sweep"
+        out.mkdir()
+        result = dict(count=5, deadline_us=5000, points=[dict(control_us=x) for x in params["levels"]])
+        script.write_text("""from pathlib import Path
+import sys
+assert sys.argv[2] in ('5', '6') and sys.argv[3:] == ['--levels','0,2000','--deadline-us','5000']
+Path('build/sweep/sweep.json').write_text(%r)
+""" % json.dumps(result))
+        body = json.dumps(params)
+        self.assertEqual(self.request("/api/sweep", body)[0], 202)
+        self.assertEqual(self.wait_for("state", "done")["sweep"], result)
+        self.assertEqual(self.request("/api/sweep", json.dumps(dict(params, count=6)))[0], 202)
+        self.assertIn("do not match", self.wait_for("state", "error")["message"])
+        script.write_text("pass")
+        self.assertEqual(self.request("/api/sweep", body)[0], 202)
+        self.assertIn("fresh sweep.json", self.wait_for("state", "error")["message"])
+
     def test_boundaries(self):
         self.assertEqual(self.request("/../scripts/demo.py")[0], 404)
         self.assertEqual(self.request(Host="evil.test")[0], 403)

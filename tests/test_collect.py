@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from host.collect import collect, distribution
+from host.collect import collect, diagnose, distribution, read_trials
 
 
 HEADER = ("trial,owner_ns,release_ns,wake_ns,request_ns,control_start_ns,"
@@ -41,9 +41,41 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result["pi"], result["no-pi"])
         stats = result["pi"]
         self.assertEqual((stats["count"], stats["inversions"], stats["misses"]), (2, 1, 1))
+        self.assertEqual(stats["diagnoses"], ["hidden", "unexplained"])
         self.assertEqual(stats["response"], {"p50": 5000000, "p99": 5000001, "max": 5000001})
         self.assertEqual(stats["trials"][1]["control_start_ns"], 10000041)
         self.assertEqual(distribution(range(100, 0, -1)), {"p50": 50, "p99": 99, "max": 100})
+
+    def test_diagnoses(self):
+        blocked, clear = read_trials(self.directory / "pi.csv")
+        for deadline, expected in ((350, ["budget", "budget"]),
+                                   (351, ["critical", "unexplained"]),
+                                   (5000, ["hidden", "unexplained"]),
+                                   (5001, ["hidden", "healthy"])):
+            self.assertEqual([diagnose(r, deadline) for r in (blocked, clear)], expected)
+        blocked["done_ns"] = blocked["release_ns"] + 350000
+        self.assertEqual(diagnose(blocked, 350), "hidden")
+        blocked["done_ns"] += 1
+        self.assertEqual(diagnose(blocked, 350), "budget")
+        for invalid in (99, 30001):
+            with self.assertRaises(ValueError):
+                diagnose(blocked, invalid)
+
+    def test_diagnostic_report(self):
+        section = """Diagnoses: healthy=0 hidden=1 critical=0 budget=0 unexplained=1
+Worst response #2: 5000.001 us | missed | no inversion observed.
+Inconclusive miss: inspect wake delay and lock hold time in a trace.
+"""
+        self.write("no-pi.txt", REPORT + section)
+        collect(self.directory)
+        for token in ("hidden=1", "#2", "missed", "no inversion", "inspect"):
+            with self.subTest(token=token):
+                self.write("no-pi.txt", REPORT + section.replace(token, "wrong"))
+                with self.assertRaisesRegex(ValueError, "no-pi.txt"):
+                    collect(self.directory)
+        self.write("no-pi.txt", REPORT + section.splitlines()[0])
+        with self.assertRaisesRegex(ValueError, "report lines"):
+            collect(self.directory)
 
     def test_custom_deadline(self):
         for mode, protocol in (("pi", "INHERIT"), ("no-pi", "NONE")):

@@ -40,3 +40,19 @@ replay:
 live: qnx
 	$(PYTHON) host/render.py build/live --live
 	$(PYTHON) host/server.py
+
+SWEEP_COUNT ?= 25
+LEVELS ?= 0,1000,2000,3000,4000,4500,4750,5000,6000,8000,10000
+REGRESSION_FLAGS ?=
+
+.PHONY: sweep regression regression-replay
+sweep: qnx
+	$(PYTHON) scripts/sweep.py --count $(SWEEP_COUNT) --deadline-us $(DEADLINE_US) --levels "$(LEVELS)"
+	$(PYTHON) host/render.py build/sweep --sweep
+	@echo "Verified sweep: build/sweep/index.html"
+
+regression: demo
+	$(PYTHON) host/regression.py build/results --deadline-us $(DEADLINE_US) $(REGRESSION_FLAGS)
+
+regression-replay:
+	$(PYTHON) host/regression.py docs/evidence $(REGRESSION_FLAGS)

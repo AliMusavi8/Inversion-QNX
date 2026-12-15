@@ -7,10 +7,11 @@ const steps = {
   normal: ["Start with a quiet bus", "Navigation holds the lock for a short time. Control stays idle until brake finishes. A lock wait alone does not prove inversion.", "Find a hidden delay"],
   hidden: ["The deadline counter misses this one", "Control runs for 2 ms while brake waits. Every request met its deadline in this capture, yet every baseline trial had an inversion.", "Increase the load"],
   critical: ["Why did the brake loop miss its deadline?", "Control runs for 10 ms ahead of navigation. Brake has the highest priority, but it cannot continue until navigation releases the bus.", "See the fix"],
-  fixed: ["Let the lock owner finish first", "The same 10 ms workload runs with priority inheritance. Navigation inherits brake’s priority and releases the lock before control runs.", "Start again"],
+  fixed: ["Let the lock owner finish first", "The same 10 ms workload runs with priority inheritance. Navigation inherits brake’s priority and releases the lock before control runs.", "Test a tighter deadline"],
+  budget: ["When inheritance cannot help", "The lock owner needs 350 µs of work. Even with control idle, a 100 µs deadline leaves too little time for brake to finish.", "Start again"],
   custom: ["Your QNX experiment", "These measurements come from the completed guest run. Compare the timing and inspect the event order for each trial.", "Explore recordings"]
 };
-const order = ["normal", "hidden", "critical", "fixed"];
+const order = ["normal", "hidden", "critical", "fixed", "budget"];
 const ms = ns => (ns / 1e6).toFixed(3);
 const us = ns => (ns / 1e3).toFixed(3);
 const slider = el("trial");
@@ -21,7 +22,7 @@ function select(id) {
   current = id;
   run = runs[id === "fixed" ? "critical" : id];
   const count = run.results.pi.count;
-  for (const button of document.querySelectorAll("nav button")) {
+  for (const button of document.querySelectorAll("#steps button")) {
     button.hidden = button.dataset.id === "custom" && !runs.custom;
     button.setAttribute("aria-pressed", button.dataset.id === id);
   }
@@ -54,6 +55,7 @@ function select(id) {
   }
   el("log").hidden = !run.log;
   slider.max = count;
+  el("inspect").value = id === "fixed" ? "pi" : "no-pi";
   draw(1);
 }
 
@@ -81,16 +83,25 @@ function draw(number) {
   html += `<div class="tick dead" style="left:${100*deadline/range}%"><span style="transform:translateX(${align})">${deadline} ms deadline</span></div>`;
   el("chart").innerHTML = html + "</div>";
   el("chart").setAttribute("aria-label", rows.map((r,i) => names[i] + " lock wait " + us(r.acquired_ns-r.request_ns) + " microseconds").join(". "));
-  const idx = current === "fixed" ? 1 : 0;
+  const mode = el("inspect").value;
+  const idx = modes.indexOf(mode);
+  const diagnosis = run.results[mode].diagnoses[number-1];
   const r = rows[idx], other = rows[1-idx];
   const inversion = r.control_end_ns <= r.unlock_ns;
-  const late = r.done_ns-r.release_ns > run.deadline_us*1000;
-  el("verdict").textContent = names[idx] + " · " + (inversion ? "Inversion detected" : "No inversion observed") + (late ? ", deadline missed" : ", deadline met");
+  const [verdict, advice] = {
+    healthy: ["Healthy · deadline met", "Repeat at peak control load to check the remaining margin."],
+    hidden: ["Hidden inversion · deadline met", "Enable PTHREAD_PRIO_INHERIT on bus_mutex before increasing control work."],
+    critical: ["Inversion · deadline missed", "Enable PTHREAD_PRIO_INHERIT on bus_mutex and retest at this workload."],
+    budget: ["Insufficient budget · deadline missed", "Shorten the 350 µs owner workload or allow more time." +
+      (inversion ? " Inversion also occurred. Enable priority inheritance too." : " Inheritance alone cannot meet this deadline.")],
+    unexplained: ["Inconclusive miss · no inversion observed", "Inspect wake delay and lock hold time in a trace before changing the protocol."]
+  }[diagnosis];
+  el("verdict").textContent = verdict;
   const control = !run.control_us ? "Control remained idle." : "Control (priority 40) ran for " +
     ms(r.control_end_ns-r.control_start_ns) + " ms " + (inversion ? "during that wait." : "after brake finished.");
   el("reason").textContent = "Brake (priority 60) waited " + ms(r.acquired_ns-r.request_ns) +
     " ms for bus_mutex, held by navigation (priority 20). " + control + " Brake response took " + ms(r.done_ns-r.release_ns) + " ms.";
-  el("advice").textContent = (inversion ? "Try PTHREAD_PRIO_INHERIT on bus_mutex. " : "Compare the other protocol. ") +
+  el("advice").textContent = advice + " " +
     names[1-idx] + ", brake waited " + ms(other.acquired_ns-other.request_ns) + " ms in trial " + number + ".";
 }
 function pause() {
@@ -99,6 +110,7 @@ function pause() {
   el("play").textContent = "Play trials";
 }
 function manual(number) { pause(); draw(number); }
+el("inspect").onchange = () => manual(+slider.value);
 slider.oninput = () => manual(+slider.value);
 el("prev").onclick = () => manual(+slider.value === 1 ? +slider.max : +slider.value-1);
 el("next").onclick = () => manual(+slider.value % +slider.max + 1);
@@ -111,41 +123,53 @@ el("play").onclick = () => {
   el("play").textContent = "Pause";
   timer = setInterval(() => draw(+slider.value % +slider.max + 1), 850);
 };
-document.querySelectorAll("nav button").forEach(button => button.onclick = () => select(button.dataset.id));
+document.querySelectorAll("#steps button").forEach(button => button.onclick = () => select(button.dataset.id));
 el("advance").onclick = () => select(order[(order.indexOf(current)+1) % order.length]);
 
 function download(name, text, type) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([text], {type}));
-  link.download = "inversion-" + current + "-" + name;
+  link.download = "inversion-" + (el("labView").hidden ? "sweep" : current) + "-" + name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 el("csv").onclick = () => {
   const keys = Object.keys(run.results.pi.trials[0]);
-  const lines = ["mode,control_us,deadline_us," + keys.join(",")];
+  const lines = ["mode,control_us,deadline_us,diagnosis," + keys.join(",")];
   for (const mode of modes)
     for (const row of run.results[mode].trials)
-      lines.push([mode,run.control_us,run.deadline_us,...keys.map(k => row[k])].join(","));
+      lines.push([mode,run.control_us,run.deadline_us,run.results[mode].diagnoses[row.trial-1],...keys.map(k => row[k])].join(","));
   download("events.csv", lines.join("\n")+"\n", "text/csv");
 };
 el("log").onclick = () => download("guest.log", run.log, "text/plain");
 
-async function update(options) {
+function busy(value) {
+  el("run").disabled = el("runSweep").disabled = value;
+}
+async function update(url = "/api/status", params) {
   try {
-    const response = await fetch(options ? "/api/run" : "/api/status", options);
+    const options = params && {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(params)};
+    const response = await fetch(url, options);
     const state = await response.json();
-    if (!response.ok && state.state !== "running") throw Error(state.message);
     el("progress").textContent = state.message;
-    el("run").disabled = state.state === "running";
+    busy(state.state === "running");
     if (state.state === "running") setTimeout(() => update(), 1200);
     if (state.state === "done") {
-      runs.custom = state;
-      select("custom");
+      if (state.sweep) {
+        bundle.sweep = state.sweep;
+        bundle.freshSweep = true;
+        renderSweep();
+        location.hash = "sweep";
+      } else {
+        runs.custom = state;
+        select("custom");
+        location.hash = "lab";
+      }
+      showView();
     }
   } catch (e) {
-    el("progress").textContent = "Could not reach the local runner. " + e.message;
-    el("run").disabled = false;
+    el("progress").textContent = "Could not read the local result. " + e.message;
+    busy(false);
   }
 }
 select(runs.custom ? "custom" : "critical");
@@ -154,8 +178,7 @@ if (live) {
   el("launch").onsubmit = event => {
     event.preventDefault();
     const params = Object.fromEntries([...new FormData(event.target)].map(([k,v]) => [k,Number(v)]));
-    el("run").disabled = true;
-    update({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(params)});
+    busy(true);
+    update("/api/run", params);
   };
-  update();
 }

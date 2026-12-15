@@ -9,13 +9,18 @@ import subprocess
 import sys
 import tempfile
 
-import pexpect
-
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
 
 
 def capture(count, dest, control_us=10000, deadline_us=5000):
+    capture_levels(count, [control_us], deadline_us, [dest])
+
+
+def capture_levels(count, levels, deadline_us, destinations):
+    import pexpect
+
+    arguments = " ".join(map(str, [count, levels[0], deadline_us, *levels[1:]]))
     shutil.copyfile(ROOT / "scripts/guest.sh", BUILD / "guest.sh")
     print("STATUS Booting QNX 8.0 on one KVM vCPU (serial console, disposable disk)…", flush=True)
     vm = pexpect.spawn(str(ROOT / "scripts/qemu-run.sh"), encoding="utf-8",
@@ -37,12 +42,9 @@ def capture(count, dest, control_us=10000, deadline_us=5000):
         print("STATUS Deploying both executables and running the experiments", flush=True)
         vm.sendline("echo BEGIN-RUN; cd \"$(mktemp -d /tmp/inversion.XXXXXX)\" && "
                     "curl -fsS --max-time 15 tftp://10.0.2.2/guest.sh -o guest.sh && "
-                    f"sh guest.sh {count} {control_us} {deadline_us}; echo END-RUN-$?")
+                    f"sh guest.sh {arguments}; echo END-RUN-$?")
         vm.expect_exact("BEGIN-RUN")
-        vm.expect(r"END-RUN-(\d+)", timeout=90 + count / 20)
-        transcript = vm.before.replace("\r", "").strip() + "\n"
-        if vm.match.group(1) != "0":
-            raise RuntimeError("Guest test failed:\n" + transcript[-2000:])
+        transcripts = read_points(vm, levels, count)
     except (pexpect.EOF, pexpect.TIMEOUT) as exc:
         raise RuntimeError("Serial login or test failed:\n" + vm.before[-1200:]) from exc
     finally:
@@ -51,6 +53,36 @@ def capture(count, dest, control_us=10000, deadline_us=5000):
         vm.close(force=True)
 
     print("STATUS Checking guest binary digests and recorded events", flush=True)
+    if len(destinations) != len(transcripts):
+        raise RuntimeError("Missing capture destination")
+    for dest, transcript in zip(destinations, transcripts):
+        save_point(dest, transcript)
+
+
+def read_points(vm, levels, count):
+    points = []
+    while True:
+        finished = vm.expect([r"BEGIN POINT (\d+)[\r\n]", r"END-RUN-(\d+)"], timeout=90 + count / 20)
+        segment = vm.before.replace("\r", "").strip() + "\n"
+        if points:
+            points[-1] += segment
+        else:
+            header = segment
+        value = int(vm.match.group(1))
+        if finished:
+            if value:
+                raise RuntimeError("Guest test failed:\n" + segment[-2000:])
+            if len(points) != len(levels):
+                raise RuntimeError("Missing guest workload point")
+            return points
+        if len(points) >= len(levels) or levels[len(points)] != value:
+            raise RuntimeError(f"Unexpected guest workload {value}")
+        points.append(header)
+        print(f"STATUS Workload {len(points)}/{len(levels)}: {value} µs", flush=True)
+
+
+def save_point(dest, transcript):
+    dest.mkdir(exist_ok=True)
     for name in ("inversion", "inversiond"):
         digest = hashlib.sha256((BUILD / name).read_bytes()).hexdigest()
         if f"({name})= {digest}" not in transcript:
@@ -60,6 +92,8 @@ def capture(count, dest, control_us=10000, deadline_us=5000):
         match = re.search(pattern, transcript, re.M | re.S)
         if not match:
             raise RuntimeError(f"Missing guest output for {name}")
+        if name.endswith(".txt") and "\nDiagnoses: " not in match[1]:
+            raise RuntimeError(f"Missing guest diagnostics for {name}")
         (dest / name).write_text(match[1])
         if name.endswith(".csv"):
             transcript = transcript.replace(match[0], f"[raw samples in {name}]\n")

@@ -53,17 +53,25 @@ static void test_deadline(void)
     pair[1].control_end_ns = UINT64_MAX;
     assert(summarize(pair, 2, DEADLINE_US, &out) == 0);
     assert(out.misses == 1 && out.inversions == 1 && out.worst_index == 0);
+    assert(out.worst_response_index == 1);
+    assert(out.diagnoses[HIDDEN] == 1 && out.diagnoses[UNEXPLAINED] == 1);
     assert(out.response.p50 == limit && out.response.p99 == limit + 1);
     assert(summarize(pair, 1, DEADLINE_US, &out) == 0);
     assert(out.misses == 0 && out.wait.p99 == 40 && out.wake.max == 10);
 
     assert(summarize(pair, 2, MIN_DEADLINE_US, &out) == 0);
     assert(out.misses == 2 && out.deadline_us == MIN_DEADLINE_US);
+    assert(out.diagnoses[BUDGET] == 2 && out.inversions == 1);
+    assert(summarize(pair, 2, OWNER_US, &out) == 0);
+    assert(out.diagnoses[BUDGET] == 2 && out.diagnoses[CRITICAL] == 0);
+    assert(summarize(pair, 2, OWNER_US + 1, &out) == 0);
+    assert(out.diagnoses[CRITICAL] == 1 && out.diagnoses[UNEXPLAINED] == 1);
     assert(summarize(pair, 2, MAX_DEADLINE_US, &out) == 0);
     assert(out.misses == 0 && out.deadline_us == MAX_DEADLINE_US);
     assert(summarize(pair, 2, MIN_DEADLINE_US - 1, &out) == EINVAL);
     assert(summarize(pair, 2, MAX_DEADLINE_US + 1, &out) == EINVAL);
 
+    assert(out.diagnoses[HEALTHY] == 1 && out.diagnoses[HIDDEN] == 1);
     pair[1].done_ns = 0;
     assert(summarize(pair, 2, DEADLINE_US, &out) == EINVAL);
     assert(summarize(NULL, 1, DEADLINE_US, &out) == EINVAL);

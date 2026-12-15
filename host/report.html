@@ -17,12 +17,19 @@
 </header>
 <main class="wrap">
   <div class="bar headline"><h1>Priority inversion lab</h1><span id="source"></span></div>
-  <p id="intro">Follow the brake thread through four recorded scenarios. Each pair compares the same workload with and without priority inheritance.</p>
+  <div class="views" aria-label="Lab views">
+    <a id="labLink" href="#lab">Trial diagnosis</a>
+    <a id="sweepLink" href="#sweep">Workload sweep</a>
+  </div>
+  <output id="progress" aria-live="polite"></output>
+  <div id="labView">
+  <p id="intro">Follow the brake thread through five recorded scenarios. Each pair compares the same workload with and without priority inheritance.</p>
   <nav id="steps" aria-label="Recorded scenarios">
     <button data-id="normal"><em>01</em> Normal operation</button>
     <button data-id="hidden"><em>02</em> Hidden inversion</button>
     <button data-id="critical"><em>03</em> Missed deadline</button>
     <button data-id="fixed"><em>04</em> Priority inheritance</button>
+    <button data-id="budget"><em>05</em> Insufficient budget</button>
     <button data-id="custom" hidden>Latest run</button>
   </nav>
   <form id="launch" hidden>
@@ -30,7 +37,6 @@
     <label>Deadline (µs)<input type="number" name="deadline_us" value="5000" min="100" max="30000" required></label>
     <label>Trials per mode<input type="number" name="count" value="100" min="1" max="250" required></label>
     <button id="run">Run experiment</button>
-    <output id="progress" aria-live="polite"></output>
   </form>
   <section class="overview">
     <div id="story"><h2 id="title"></h2><p id="description"></p></div>
@@ -48,7 +54,10 @@
     <div class="scrubber"><button id="play">Play trials</button><input type="range" id="trial" aria-label="Trial number" min="1" value="1"></div>
   </section>
   <section class="diagnosis">
-    <h2 id="verdict"></h2><p id="reason"></p><p id="advice"></p>
+    <div class="bar">
+      <h2 id="verdict"></h2>
+      <select id="inspect" aria-label="Diagnose mutex mode"><option value="no-pi">Without inheritance</option><option value="pi">With inheritance</option></select>
+    </div><p id="reason"></p><p id="advice"></p>
     <details><summary>How the mutex is configured</summary><pre><code>pthread_mutexattr_setprotocol(&amp;attr,
     pi ? PTHREAD_PRIO_INHERIT : PTHREAD_PRIO_NONE);
 pthread_mutex_init(&amp;bus_mutex, &amp;attr);</code></pre>
@@ -56,8 +65,38 @@ pthread_mutex_init(&amp;bus_mutex, &amp;attr);</code></pre>
   </section>
   <div class="bar"><h2>Across all trials</h2><div class="actions"><button id="csv">Export CSV</button><button id="log">Guest log ↓</button></div></div>
   <div class="scroll"><table><thead><tr><th>Time in µs</th><th>Mode</th><th>Median</th><th>p99</th><th>Maximum</th></tr></thead><tbody id="table"></tbody></table></div>
+  </div>
+  <div id="sweepView" hidden>
+    <div class="bar"><h2>When does the brake loop start missing deadlines?</h2>
+      <button id="exportSweep">Export sweep CSV</button></div>
+    <p id="sweepSettings" class="meta"></p>
+    <form id="sweepLaunch" hidden>
+      <label>Control levels (µs, comma-separated)<input name="levels" required></label>
+      <label>Deadline (µs)<input type="number" name="deadline_us" value="5000" min="100" max="30000" required></label>
+      <label>Trials per mode and level<input type="number" name="count" value="25" min="1" max="100" required></label>
+      <button id="runSweep">Run sweep</button>
+    </form>
+    <section class="scope">
+      <div class="bar"><h2>p99 brake response · ms</h2>
+        <div class="legend"><span><i class="baseLine"></i>Without inheritance</span><span><i class="owner"></i>With inheritance</span><span id="limit"></span></div>
+      </div>
+      <div id="plot"></div>
+      <div class="scrubber"><label for="level">Control work</label><input id="level" type="range" min="0"><output id="chosen" for="level"></output></div>
+    </section>
+    <section class="diagnosis" aria-live="polite">
+      <h2 id="firstMiss"></h2>
+      <p id="pointDetails"></p>
+      <p>Each marker represents a tested workload. Lines connect samples. The first observed miss can shift between runs.</p>
+    </section>
+    <h2>Measurements by control workload</h2>
+    <div class="scroll"><table id="measurements">
+      <thead><tr><th>Control (ms)</th><th>p99 without PI (ms)</th><th>Misses</th><th>p99 with PI (ms)</th><th>Misses</th></tr></thead>
+      <tbody id="sweepRows"></tbody>
+    </table></div>
+  </div>
   <footer>Instrumented vehicle simulation • Timestamps include preemption. The deadline applies to the full brake response. Trial numbers align separate runs. QEMU measurements cannot establish worst-case timing bounds. <a href="https://github.com/AliMusavi8/Inversion-QNX/blob/main/docs/QNX_EVIDENCE.md">Verify the evidence ↗</a></footer>
 </main>
 <script>const bundle = __BUNDLE__;</script>
 <script>__SCRIPT__</script>
+<script>__SWEEP__</script>
 </body></html>

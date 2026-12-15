@@ -35,14 +35,18 @@ class Dashboard(ThreadingHTTPServer):
             return 202, initial
 
     def capture(self, params):
-        command = [sys.executable, "-u", "scripts/demo.py"]
-        for key in LIMITS:
-            command.extend(["--" + key.replace("_", "-"), str(params[key])])
-        directory = self.root / "build/results"
-        results, log = directory / "results.json", directory / "run.log"
+        sweep = "levels" in params
+        command = [sys.executable, "-u", "scripts/sweep.py" if sweep else "scripts/demo.py"]
+        for key in ("count", "levels" if sweep else "control_us", "deadline_us"):
+            value = ",".join(map(str, params[key])) if key == "levels" else str(params[key])
+            command.extend(["--" + key.replace("_", "-"), value])
+        directory = self.root / ("build/sweep" if sweep else "build/results")
+        results = directory / ("sweep.json" if sweep else "results.json")
+        log = directory / "run.log"
+        artifacts = [results] if sweep else [results, log]
         tail = deque(maxlen=12)
         try:
-            previous = [version(results), version(log)]
+            previous = [version(path) for path in artifacts]
             with subprocess.Popen(command, cwd=self.root, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, errors="replace") as job:
                 for line in job.stdout:
@@ -54,14 +58,20 @@ class Dashboard(ThreadingHTTPServer):
             if job.returncode:
                 detail = f": {tail[-1]}" if tail else ""
                 raise RuntimeError(f"Experiment exited with code {job.returncode}{detail}")
-            for path, old in zip((results, log), previous):
+            for path, old in zip(artifacts, previous):
                 if version(path) == old:
                     raise RuntimeError(f"Experiment did not produce a fresh {path.name}")
             data = json.loads(results.read_text())
             if not isinstance(data, dict):
-                raise ValueError("Expected an object in results.json")
-            final = dict(params, state="done", message="Experiment complete",
-                         results=data, log=log.read_text())
+                raise ValueError(f"Expected an object in {results.name}")
+            final = dict(params, state="done")
+            if sweep:
+                if (data["count"] != params["count"] or data["deadline_us"] != params["deadline_us"]
+                        or [p["control_us"] for p in data["points"]] != params["levels"]):
+                    raise ValueError("Sweep results do not match requested settings")
+                final.update(message="Sweep complete", sweep=data)
+            else:
+                final.update(message="Experiment complete", results=data, log=log.read_text())
         except Exception as exc:
             final = dict(params, state="error", message=str(exc), log="\n".join(tail))
         with self.lock:
@@ -112,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.local():
             return
-        if self.path != "/api/run":
+        if self.path not in ("/api/run", "/api/sweep"):
             self.send_error(404)
             return
         if self.headers.get_content_type() != "application/json":
@@ -123,13 +133,22 @@ class Handler(BaseHTTPRequestHandler):
             if "Transfer-Encoding" in self.headers or not 0 < int(length) <= 1024:
                 raise ValueError
             params = json.loads(self.rfile.read(int(length)).decode())
-            if (not isinstance(params, dict) or params.keys() != LIMITS.keys() or
-                    any(type(params[k]) is not int or not low <= params[k] <= high
-                        for k, (low, high) in LIMITS.items())):
+            if not isinstance(params, dict):
+                raise ValueError
+            limits = LIMITS
+            if self.path == "/api/sweep":
+                levels = params.get("levels")
+                if (not isinstance(levels, list) or not 2 <= len(levels) <= 21
+                        or any(type(v) is not int or not 0 <= v <= 20000 for v in levels)
+                        or levels != sorted(set(levels))):
+                    raise ValueError
+                limits = {"count": (1, 100), "deadline_us": LIMITS["deadline_us"]}
+            keys = set(limits) | ({"levels"} if self.path == "/api/sweep" else set())
+            if (params.keys() != keys or any(type(params[k]) is not int or not low <= params[k] <= high
+                                            for k, (low, high) in limits.items())):
                 raise ValueError
         except (ValueError, RecursionError):
-            self.reply(400, {"message": "Expected integers for count (1–250), "
-                             "control_us (0–20000), deadline_us (100–30000)"})
+            self.reply(400, {"message": "Check trial count, control levels and deadline."})
             return
         self.reply(*self.server.start(params))
 

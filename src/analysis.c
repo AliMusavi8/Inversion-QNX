@@ -66,8 +66,17 @@ int summarize(const struct sample *samples, unsigned count,
         wake[i] = s->wake_ns - s->release_ns;
         response[i] = s->done_ns - s->release_ns;
         result.inversions += (unsigned)inversion;
-        if (response[i] > deadline_us * UINT64_C(1000))
+        enum diagnosis cause;
+        if (response[i] > deadline_us * UINT64_C(1000)) {
             ++result.misses;
+            /* The owner alone consumes this budget even with inheritance. */
+            cause = deadline_us <= OWNER_US ? BUDGET : (inversion ? CRITICAL : UNEXPLAINED);
+        } else {
+            cause = inversion ? HIDDEN : HEALTHY;
+        }
+        ++result.diagnoses[cause];
+        if (response[i] > response[result.worst_response_index])
+            result.worst_response_index = i;
         if (wait[i] > wait[result.worst_index])
             result.worst_index = i;
     }

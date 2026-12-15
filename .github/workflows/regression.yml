@@ -1,0 +1,14 @@
+name: Verify QNX replay
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: make test replay regression-replay
+      - run: node --check host/workbench.js && node --check host/sweep.js
